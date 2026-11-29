@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""The service contract: `bin/service OPERATION --config PATH [--format human|json]`.
+
+`validate`, `status` and `plan` work. `plan` computes which node gives how much space
+(see planner/); it changes nothing and connects to nothing. Every other operation
+answers `not_implemented` with exit code 3. Invalid configuration: exit code 2.
+Configuration content is never logged.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NAME = "storage"
+OPERATIONS = ("validate", "plan", "apply", "status", "health", "backup", "restore", "upgrade", "destroy")
+
+
+def planner() -> list[str]:
+    """The compiled planner, built on first use."""
+    binary = ROOT / "planner" / "target" / "release" / "storage-planner"
+    if not binary.exists():
+        cargo = shutil.which("cargo") or str(Path.home() / ".cargo" / "bin" / "cargo")
+        if not os.path.exists(cargo):
+            raise FileNotFoundError("building the planner needs Rust (cargo)")
+        subprocess.run(
+            [cargo, "build", "--release", "--locked", "--quiet", "--manifest-path", str(ROOT / "planner" / "Cargo.toml")],
+            check=True,
+        )
+    return [str(binary)]
+
+
+def load(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict) or set(config) != {"service", "environment", "policy", "nodes"}:
+        raise ValueError("expected exactly service, environment, policy and nodes")
+    if config["service"] != NAME or config["environment"] != "example":
+        raise ValueError("service must be this one and environment 'example'")
+    return config
+
+
+def compute(config: dict) -> dict:
+    wanted = {"policy": config["policy"], "nodes": config["nodes"]}
+    done = subprocess.run(planner(), input=json.dumps(wanted), capture_output=True, text=True, timeout=60)
+    if done.returncode != 0:
+        raise ValueError(done.stderr.strip().removeprefix("invalid input: ") or "the planner failed")
+    return json.loads(done.stdout)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("operation", choices=OPERATIONS)
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--format", choices=("human", "json"), default="human")
+    args = parser.parse_args()
+    result: dict = {"operation": args.operation, "service": NAME}
+    code = 0
+    try:
+        config = load(args.config)
+        if args.operation == "validate":
+            compute(config)
+            result.update(result="valid", scope="configuration only")
+        elif args.operation == "status":
+            result.update(result="planner-only", observed=False)
+        elif args.operation == "plan":
+            result.update(result="planned", changes_nothing=True, plan=compute(config))
+        else:
+            result.update(result="not_implemented")
+            code = 3
+    except (OSError, ValueError, UnicodeError, subprocess.SubprocessError) as exc:
+        result.update(result="invalid_config", error=str(exc))
+        code = 2
+    if args.format == "json":
+        print(json.dumps(result, sort_keys=True))
+    elif "plan" in result:
+        found = result["plan"]
+        for node in found["nodes"]:
+            print(f"{node['name']:16} {node['place']:12} {node['role']:8} {node['contribution_gb']:>8} GB  {node['reason']}")
+        print(f"usable: {found['usable_gb']} GB with {found['copies']} copies in {found['places_per_data']} place(s)")
+        print(f"survives losing any node: {found['survives_losing_any_node']}, any place: {found['survives_losing_any_place']}")
+        for warning in found["warnings"]:
+            print(f"! {warning}")
+    else:
+        print(f"{result['operation']}: {result['result']}" + (f" ({result['error']})" if "error" in result else ""))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

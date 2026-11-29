@@ -1,0 +1,8 @@
+schemaVersion: v0alpha1
+name: storage
+status: planner
+capabilities:
+  implemented: [validate, status, plan]
+  planned: [apply, health, backup, restore, upgrade, destroy]
+provides: [storage]
+dependencies: []

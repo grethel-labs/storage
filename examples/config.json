@@ -1,0 +1,12 @@
+{
+  "service": "storage",
+  "environment": "example",
+  "policy": {"copies": 3, "min_places": 2, "reserve_percent": 10, "reserve_min_gb": 10, "min_contribution_gb": 50},
+  "nodes": [
+    {"name": "nuc-a", "place": "home", "free_gb": 120, "services_gb": 60},
+    {"name": "server-1", "place": "home", "free_gb": 2000, "services_gb": 300},
+    {"name": "server-2", "place": "home", "free_gb": 2000, "services_gb": 100},
+    {"name": "vps-1", "place": "provider-a", "free_gb": 400, "offer_gb": 300},
+    {"name": "vps-2", "place": "provider-b", "free_gb": 800, "offer_gb": 600}
+  ]
+}
