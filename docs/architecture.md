@@ -1,6 +1,10 @@
-# Architecture
+# Design
 
 [Deutsch](konzept.md) – change both together.
+
+This document describes a design. Of it, only the capacity planner is implemented and
+tested. Nothing else described here exists in this repository, and nothing is deployed by
+it.
 
 ## Goal
 
@@ -11,9 +15,9 @@ use uniform **storage classes**. Highly available, and as fast as physics allows
 ## What "very fast" can mean
 
 A write is safe only once enough copies arrived. If they are at other places, every
-write takes at least as long as the link there. So reads come from the nearest copy,
+write takes at least as long as the link there. So reads come from the nearest copy, and
 classes for fast writing keep their synchronous copies inside one LAN and send them
-elsewhere later, and no performance figure is promised before it was measured on real
+elsewhere with a delay. No performance figure is given: nothing has been measured on real
 hardware.
 
 ## Building blocks – deliberately no storage engine of our own
@@ -21,10 +25,10 @@ hardware.
 | Layer | Component | Why | State |
 | --- | --- | --- | --- |
 | Planning | **own planner (Rust)** | who gives how much, who only uses it, what survives what | **built and tested** |
-| Object pool | [Garage](https://garagehq.deuxfleurs.fr/) (Rust, AGPL-3.0) | built for small nodes in different places; per-node capacity and zones; nodes without capacity as gateways; [layout](https://garagehq.deuxfleurs.fr/documentation/operations/layout/) | planned |
-| Remote storage | [rclone](https://rclone.org/) with `crypt` | NAS (SMB, SFTP), S3 clouds, [Internxt](https://rclone.org/internxt/); encrypted before upload | planned |
-| Shared filesystem (POSIX, NFS) | open: JuiceFS on the pool, or SeaweedFS | needs a highly available metadata database; must be measured first | **open** |
-| Shared block storage | LINSTOR/DRBD, within one place only | synchronous writes are [never faster than the round trip](https://linbit.com/drbd-user-guide/linstor-guide/); needs a kernel module and in practice three nodes | later |
+| Object pool | [Garage](https://garagehq.deuxfleurs.fr/) (Rust, AGPL-3.0) | built for small nodes in different places; per-node capacity and zones; nodes without capacity as gateways; [layout](https://garagehq.deuxfleurs.fr/documentation/operations/layout/) | not implemented |
+| Remote storage | [rclone](https://rclone.org/) with `crypt` | NAS (SMB, SFTP), S3 clouds, [Internxt](https://rclone.org/internxt/); encrypted before upload | not implemented |
+| Shared filesystem (POSIX, NFS) | not chosen: JuiceFS on the pool, or SeaweedFS | needs a highly available metadata database; neither has been measured | not implemented |
+| Shared block storage | LINSTOR/DRBD, within one place only | synchronous writes are [never faster than the round trip](https://linbit.com/drbd-user-guide/linstor-guide/); needs a kernel module and in practice three nodes | not implemented |
 
 ## Contribution
 
@@ -37,9 +41,9 @@ with two, writing stops until it is back.
 
 ## Storage classes
 
-Backups in the pool (S3); backups elsewhere (a second, encrypted copy on a connected
-storage); files (S3, WebDAV); a shared filesystem (NFS/POSIX, open); block devices within
-one place (later).
+The design has five classes, none of them implemented: backups in the pool (S3); backups
+elsewhere (a second, encrypted copy on a connected storage); files (S3, WebDAV); a shared
+filesystem (NFS/POSIX); block devices within one place.
 
 ## Connectors
 
@@ -47,8 +51,9 @@ Every connector states what it can do (read, write, checksums, delete) and its s
 **Internxt:** rclone supports it (tier 2, externally maintained, no checksums). According
 to [Internxt](https://help.internxt.com/en/articles/13430180-how-to-set-up-native-rclone-support-for-internxt-drive),
 native access needs its top plan and signing in needs a browser, which is awkward on
-servers; Internxt's WebDAV is the alternative. Both must be tried with a real account
-before they count as supported, and the service verifies copies itself.
+servers; Internxt's WebDAV is the alternative. Neither has been tried with a real account,
+so neither counts as supported. Because checksums are missing, the design has the service
+verify copies itself.
 
 ## Security
 
@@ -61,21 +66,15 @@ OpsTend keeps its own state itself, so the service can be restored without the s
 
 ## With OpsTend
 
-OpsTend runs the service in its `storage` slot, hands the planner the node facts, shows
-the plan as a preview before any change and runs it as a job. Application backups go into
-the pool and a second copy elsewhere.
+In the design, OpsTend runs the service in its `storage` slot, hands the planner the node
+facts, shows the plan as a preview before any change and runs it as a job, and application
+backups go into the pool with a second copy elsewhere. None of this is implemented: OpsTend
+reports the `storage` slot as something it cannot provide. OpsTend's own backups, including
+[copies outside the fleet with restic](https://grethel-labs.github.io/opstend/backups.html),
+do not use this service.
 
-## Order
+## Not decided
 
-1. Done: the planner and its tests.
-2. Deploy the pool: Garage in containers on Linux nodes, layout from the plan, health;
-   on real machines, including losing a node.
-3. Backups into the pool and the first copy elsewhere (NAS, S3), then Internxt with a
-   real account. This closes the biggest gap first.
-4. Shared filesystem: measure both candidates, then choose.
-5. Block storage within one place.
-
-## Open decisions
-
-The shared filesystem (after measuring). Garage is AGPL-3.0: running it unmodified as its
-own service is unproblematic; changes to Garage would have to be published.
+The shared filesystem: JuiceFS on the pool or SeaweedFS; neither has been measured. Garage
+is AGPL-3.0: running it unmodified as its own service is unproblematic; changes to Garage
+would have to be published.

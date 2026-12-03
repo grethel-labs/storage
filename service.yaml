@@ -3,6 +3,6 @@ name: storage
 status: planner
 capabilities:
   implemented: [validate, status, plan]
-  planned: [apply, health, backup, restore, upgrade, destroy]
+  not_implemented: [apply, health, backup, restore, upgrade, destroy]
 provides: [storage]
 dependencies: []
