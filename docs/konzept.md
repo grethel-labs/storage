@@ -33,7 +33,7 @@ Dienst setzt bewährte Software zusammen und baut nur, was fehlt.
 | --- | --- | --- | --- |
 | Planung | **eigener Planer (Rust)** | Wer gibt wie viel, wer nutzt nur, was übersteht welchen Ausfall | **gebaut, getestet** |
 | Pool (Objekte) | [Garage](https://garagehq.deuxfleurs.fr/) (Rust, AGPL-3.0) | Für kleine Knoten an verschiedenen Orten gebaut; Kapazität je Knoten und Zonen; Knoten ohne Kapazität als Gateway; [Layout](https://garagehq.deuxfleurs.fr/documentation/operations/layout/) | nicht gebaut |
-| Entfernte Speicher | [rclone](https://rclone.org/) mit `crypt` | NAS (SMB, SFTP), S3-Clouds, [Internxt](https://rclone.org/internxt/); vor dem Hochladen verschlüsselt | nicht gebaut |
+| Entfernte Speicher | [rclone](https://rclone.org/) mit `crypt` | ein Weg zu Speichern außerhalb des Pools, gleich welche Technik sie sprechen (siehe *Anschlüsse*); vor dem Hochladen verschlüsselt | nicht gebaut |
 | Gemeinsames Dateisystem (POSIX, NFS) | nicht entschieden: JuiceFS auf dem Pool oder SeaweedFS | braucht eine hochverfügbare Metadatenbank; keines von beiden ist gemessen | nicht gebaut |
 | Gemeinsamer Blockspeicher | LINSTOR/DRBD, nur innerhalb eines Ortes | synchrones Schreiben ist [nie schneller als die Netzlaufzeit](https://linbit.com/drbd-user-guide/linstor-guide/); braucht ein Kernelmodul und praktisch drei Knoten | nicht gebaut |
 
@@ -65,13 +65,23 @@ Der Entwurf kennt fünf Klassen; keine davon ist gebaut.
 
 ## Anschlüsse für entfernte Speicher
 
-Jeder Anschluss sagt, was er kann (Lesen, Schreiben, Prüfsummen, Löschen) und wie viel
-Platz er hat. **Internxt:** rclone unterstützt Internxt (Stufe 2, extern gepflegt, ohne
-Prüfsummen). Laut [Internxt](https://help.internxt.com/en/articles/13430180-how-to-set-up-native-rclone-support-for-internxt-drive)
-setzt der native Zugang den höchsten Tarif voraus, und die Anmeldung braucht einen
-Browser; auf Servern ist das umständlich. Alternative: Internxts WebDAV. Keines von beiden
-ist mit einem echten Konto geprüft, also gilt keines als unterstützt. Weil Prüfsummen
-fehlen, prüft der Dienst im Entwurf Kopien selbst.
+Ein Anschluss bindet Speicher an, der nicht zum Pool gehört. Anschlüsse richten sich nach
+der Technik, die ein Speicher spricht, nicht nach der Firma dahinter:
+
+| Art des Speichers | Erreicht über |
+| --- | --- |
+| Platten in den eigenen Rechnern der Flotte | den Pool selbst: jeder Knoten gibt seinen Anteil (siehe *Wer wie viel gibt*) |
+| Ein NAS im lokalen Netz, auch Geräte mit Hersteller-Cloud (etwa WD My Cloud) | SMB, NFS, SFTP oder WebDAV, je nachdem, was das Gerät lokal anbietet |
+| Objektspeicher | die S3-Schnittstelle |
+| Cloud-Laufwerke für Menschen (etwa Google Drive, Dropbox oder iCloud Drive, auch verschlüsselte) | die eigene Schnittstelle des Anbieters über das passende rclone-Backend, oder WebDAV, wo der Anbieter es bietet |
+
+Jeder Anschluss sagt, was er kann (Lesen, Schreiben, Prüfsummen, Löschen), wie die
+Anmeldung läuft (ein Schlüssel oder ein Mensch im Browser) und wie viel Platz er hat.
+Cloud-Laufwerke für Menschen unterscheiden sich hier am stärksten: Die Anmeldung braucht
+oft einen Browser, was auf Servern umständlich ist; manche liefern keine Prüfsummen;
+manche begrenzen die Anfragen. Wo Prüfsummen fehlen, prüft der Dienst im Entwurf Kopien
+selbst. Kein Anschluss ist mit einem echten Gerät oder Konto geprüft, also gilt keiner
+als unterstützt.
 
 ## Sicherheit
 

@@ -26,7 +26,7 @@ hardware.
 | --- | --- | --- | --- |
 | Planning | **own planner (Rust)** | who gives how much, who only uses it, what survives what | **built and tested** |
 | Object pool | [Garage](https://garagehq.deuxfleurs.fr/) (Rust, AGPL-3.0) | built for small nodes in different places; per-node capacity and zones; nodes without capacity as gateways; [layout](https://garagehq.deuxfleurs.fr/documentation/operations/layout/) | not implemented |
-| Remote storage | [rclone](https://rclone.org/) with `crypt` | NAS (SMB, SFTP), S3 clouds, [Internxt](https://rclone.org/internxt/); encrypted before upload | not implemented |
+| Remote storage | [rclone](https://rclone.org/) with `crypt` | one way to reach storage outside the pool, whatever it speaks (see *Connectors*); encrypted before upload | not implemented |
 | Shared filesystem (POSIX, NFS) | not chosen: JuiceFS on the pool, or SeaweedFS | needs a highly available metadata database; neither has been measured | not implemented |
 | Shared block storage | LINSTOR/DRBD, within one place only | synchronous writes are [never faster than the round trip](https://linbit.com/drbd-user-guide/linstor-guide/); needs a kernel module and in practice three nodes | not implemented |
 
@@ -47,13 +47,22 @@ filesystem (NFS/POSIX); block devices within one place.
 
 ## Connectors
 
-Every connector states what it can do (read, write, checksums, delete) and its space.
-**Internxt:** rclone supports it (tier 2, externally maintained, no checksums). According
-to [Internxt](https://help.internxt.com/en/articles/13430180-how-to-set-up-native-rclone-support-for-internxt-drive),
-native access needs its top plan and signing in needs a browser, which is awkward on
-servers; Internxt's WebDAV is the alternative. Neither has been tried with a real account,
-so neither counts as supported. Because checksums are missing, the design has the service
-verify copies itself.
+A connector attaches storage that is not part of the pool. Connectors are described by
+the technology they speak, not by the company behind it:
+
+| Kind of storage | Reached through |
+| --- | --- |
+| Disks in the fleet's own machines | the pool itself: every node gives its share (see *Contribution*) |
+| A NAS in the local network, including appliances that come with a vendor's cloud (such as WD My Cloud) | SMB, NFS, SFTP or WebDAV, whichever the device offers locally |
+| Object storage | the S3 API |
+| Cloud drives made for people (such as Google Drive, Dropbox or iCloud Drive, and encrypted ones) | the provider's own API through the matching rclone backend, or WebDAV where the provider offers it |
+
+Every connector states what it can do (read, write, checksums, delete), how signing in
+works (a key, or a person in a browser) and how much space it has. Cloud drives made for
+people differ most here: signing in often needs a browser, which is awkward on servers;
+some give no checksums; some limit requests. Where checksums are missing, the design has
+the service verify copies itself. No connector has been tried with a real device or
+account, so none counts as supported.
 
 ## Security
 
