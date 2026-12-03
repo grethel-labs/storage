@@ -2,6 +2,10 @@
 
 [English](architecture.md)
 
+Dieses Dokument beschreibt einen Entwurf. Davon ist nur der Kapazitätsplaner gebaut und
+getestet. Alles andere hier Beschriebene gibt es in diesem Repository nicht, und
+ausgerollt wird damit nichts.
+
 ## Ziel
 
 Ein Speicher für die ganze Flotte: Die Knoten geben ihren freien Platz in einen
@@ -18,7 +22,7 @@ Programm ändert das. Deshalb:
 - **Lesen** kommt von der nächsten Kopie.
 - Klassen für schnelles Schreiben halten ihre synchronen Kopien **innerhalb eines LAN**;
   an andere Orte geht es zeitversetzt.
-- Leistungsziele werden erst nach Messungen auf echter Hardware genannt.
+- Leistungswerte nennt dieses Dokument nicht: Auf echter Hardware ist nichts gemessen.
 
 ## Bausteine – bewusst keine eigene Speicher-Engine
 
@@ -28,10 +32,10 @@ Dienst setzt bewährte Software zusammen und baut nur, was fehlt.
 | Schicht | Baustein | Warum | Stand |
 | --- | --- | --- | --- |
 | Planung | **eigener Planer (Rust)** | Wer gibt wie viel, wer nutzt nur, was übersteht welchen Ausfall | **gebaut, getestet** |
-| Pool (Objekte) | [Garage](https://garagehq.deuxfleurs.fr/) (Rust, AGPL-3.0) | Für kleine Knoten an verschiedenen Orten gebaut; Kapazität je Knoten und Zonen; Knoten ohne Kapazität als Gateway; [Layout](https://garagehq.deuxfleurs.fr/documentation/operations/layout/) | geplant |
-| Entfernte Speicher | [rclone](https://rclone.org/) mit `crypt` | NAS (SMB, SFTP), S3-Clouds, [Internxt](https://rclone.org/internxt/); vor dem Hochladen verschlüsselt | geplant |
-| Gemeinsames Dateisystem (POSIX, NFS) | offen: JuiceFS auf dem Pool oder SeaweedFS | braucht eine hochverfügbare Metadatenbank; muss erst gemessen werden | **offen** |
-| Gemeinsamer Blockspeicher | LINSTOR/DRBD, nur innerhalb eines Ortes | synchrones Schreiben ist [nie schneller als die Netzlaufzeit](https://linbit.com/drbd-user-guide/linstor-guide/); braucht ein Kernelmodul und praktisch drei Knoten | später |
+| Pool (Objekte) | [Garage](https://garagehq.deuxfleurs.fr/) (Rust, AGPL-3.0) | Für kleine Knoten an verschiedenen Orten gebaut; Kapazität je Knoten und Zonen; Knoten ohne Kapazität als Gateway; [Layout](https://garagehq.deuxfleurs.fr/documentation/operations/layout/) | nicht gebaut |
+| Entfernte Speicher | [rclone](https://rclone.org/) mit `crypt` | NAS (SMB, SFTP), S3-Clouds, [Internxt](https://rclone.org/internxt/); vor dem Hochladen verschlüsselt | nicht gebaut |
+| Gemeinsames Dateisystem (POSIX, NFS) | nicht entschieden: JuiceFS auf dem Pool oder SeaweedFS | braucht eine hochverfügbare Metadatenbank; keines von beiden ist gemessen | nicht gebaut |
+| Gemeinsamer Blockspeicher | LINSTOR/DRBD, nur innerhalb eines Ortes | synchrones Schreiben ist [nie schneller als die Netzlaufzeit](https://linbit.com/drbd-user-guide/linstor-guide/); braucht ein Kernelmodul und praktisch drei Knoten | nicht gebaut |
 
 ## Wer wie viel gibt
 
@@ -49,13 +53,15 @@ Dienst setzt bewährte Software zusammen und baut nur, was fehlt.
 
 ## Speicherklassen nach außen
 
+Der Entwurf kennt fünf Klassen; keine davon ist gebaut.
+
 | Klasse | Zugang | Wofür |
 | --- | --- | --- |
 | Backup im Pool | S3 | schnelle Wiederherstellung im eigenen Netz |
-| Backup außer Haus | zweite Kopie auf einen angeschlossenen Speicher, verschlüsselt | Brand, Diebstahl – heute die größte Lücke von OpsTend |
+| Backup außer Haus | zweite Kopie auf einen angeschlossenen Speicher, verschlüsselt | Brand, Diebstahl |
 | Dateien | S3, WebDAV | Anwendungen und Menschen |
-| Gemeinsames Dateisystem | NFS/POSIX | mehrere Anwendungen auf denselben Daten (offen) |
-| Block | DRBD-Gerät | VM- und Datenbank-Platten innerhalb eines Ortes (später) |
+| Gemeinsames Dateisystem | NFS/POSIX | mehrere Anwendungen auf denselben Daten |
+| Block | DRBD-Gerät | VM- und Datenbank-Platten innerhalb eines Ortes |
 
 ## Anschlüsse für entfernte Speicher
 
@@ -63,9 +69,9 @@ Jeder Anschluss sagt, was er kann (Lesen, Schreiben, Prüfsummen, Löschen) und 
 Platz er hat. **Internxt:** rclone unterstützt Internxt (Stufe 2, extern gepflegt, ohne
 Prüfsummen). Laut [Internxt](https://help.internxt.com/en/articles/13430180-how-to-set-up-native-rclone-support-for-internxt-drive)
 setzt der native Zugang den höchsten Tarif voraus, und die Anmeldung braucht einen
-Browser; auf Servern ist das umständlich. Alternative: Internxts WebDAV. Beides muss mit
-einem echten Konto geprüft werden, bevor es als unterstützt gilt. Weil Prüfsummen
-fehlen, prüft der Dienst Kopien selbst.
+Browser; auf Servern ist das umständlich. Alternative: Internxts WebDAV. Keines von beiden
+ist mit einem echten Konto geprüft, also gilt keines als unterstützt. Weil Prüfsummen
+fehlen, prüft der Dienst im Entwurf Kopien selbst.
 
 ## Sicherheit
 
@@ -80,23 +86,17 @@ fehlen, prüft der Dienst Kopien selbst.
 
 ## Wie OpsTend ihn nutzt
 
-OpsTend betreibt den Dienst als Systemdienst (Steckplatz `storage`), liefert dem Planer
-die Fakten der Knoten (freier Platz, Bedarf, Ort), zeigt den Plan **vor** jeder Änderung
-als Vorschau und führt ihn als Auftrag aus. Backups von Anwendungen gehen in den Pool und
-eine zweite Kopie außer Haus.
+Im Entwurf betreibt OpsTend den Dienst als Systemdienst (Steckplatz `storage`), liefert
+dem Planer die Fakten der Knoten (freier Platz, Bedarf, Ort), zeigt den Plan **vor** jeder
+Änderung als Vorschau und führt ihn als Auftrag aus; Backups von Anwendungen gehen in den
+Pool und eine zweite Kopie außer Haus. Nichts davon ist gebaut: OpsTend meldet den
+Steckplatz `storage` als etwas, das es nicht bereitstellen kann. Die eigenen Backups von
+OpsTend, auch die
+[Kopien außerhalb der Flotte mit restic](https://grethel-labs.github.io/opstend/backups.html),
+nutzen diesen Dienst nicht.
 
-## Reihenfolge
+## Nicht entschieden
 
-1. ✅ Planer mit Tests.
-2. Pool ausrollen: Garage als Container auf Linux-Knoten, Layout aus dem Plan,
-   Gesundheitsprüfung; **auf echten Maschinen** inklusive Knotenausfall.
-3. Backups in den Pool und erste Kopie außer Haus (NAS und S3), danach Internxt mit
-   echtem Konto. Das schließt die größte Lücke zuerst.
-4. Gemeinsames Dateisystem: beide Kandidaten messen, dann entscheiden.
-5. Blockspeicher innerhalb eines Ortes.
-
-## Noch zu entscheiden
-
-- **Gemeinsames Dateisystem:** JuiceFS oder SeaweedFS (nach Messung).
+- **Gemeinsames Dateisystem:** JuiceFS oder SeaweedFS; keines von beiden ist gemessen.
 - **Lizenz:** Garage ist AGPL-3.0. Unverändert als eigener Dienst betrieben ist das
   unkritisch; Änderungen an Garage müssten veröffentlicht werden.

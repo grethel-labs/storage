@@ -1,15 +1,15 @@
 # storage
 
-One storage service for the whole fleet: the nodes give their spare space to a shared,
-replicated pool; remote storage (NAS, cloud) is connected to it; and it offers storage
-classes that applications use, such as backups and files. A **system service** of
-[OpsTend](https://github.com/grethel-labs/opstend) (slot `storage`), and usable on its
-own.
+This repository is the place for the capacity planner, the design, the
+[OpsTend](https://github.com/grethel-labs/opstend) adapter and the tests of a storage
+service for a fleet: nodes give spare space to a shared, replicated pool, and applications
+use storage classes on it. Today it contains a working, tested capacity planner and design
+documents.
 
-**Status: the capacity planner works. Nothing is deployed yet** – no data can be stored
-with this repository today.
+**Status: the capacity planner works. Nothing is deployed by this repository** – no data
+can be stored with it, and no OpsTend adapter exists.
 
-[Konzept (deutsch)](docs/konzept.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Design](docs/architecture.md) · [Design in German](docs/konzept.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 ## What works
 
@@ -44,8 +44,8 @@ cargo clippy --all-targets --manifest-path planner/Cargo.toml -- -D warnings
 python3 -m unittest discover -s tests
 ```
 
-License: [Apache-2.0](LICENSE). Upstream software the service will run keeps its own
-licence (Garage: AGPL-3.0; DRBD: GPL).
+License: [Apache-2.0](LICENSE). No upstream software is bundled. The software the design
+names keeps its own licence (Garage: AGPL-3.0; DRBD: GPL).
 
 > **AI assistance notice:** created with substantial AI assistance. Review before relying
 > on it; it is not production-ready.
