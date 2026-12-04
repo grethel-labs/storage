@@ -1,0 +1,19 @@
+@startuml
+rectangle "OpsTend" as ops {
+  rectangle "slot **storage**\n(Shared storage)\nreported as one OpsTend\ncannot provide" as slot
+}
+rectangle "this repository" as repo {
+  component "capacity planner\n**built and tested**" as planner
+  component "bin/service\nvalidate · status · plan" as svc
+}
+rectangle "design only, not implemented" as design #line.dashed {
+  component "Garage object pool" as garage
+  component "rclone + crypt\nconnectors" as rclone
+  component "storage classes" as classes
+}
+svc --> planner
+slot ..> svc : not connected
+planner ..> garage : design
+garage ..> classes : design
+rclone ..> classes : design
+@enduml

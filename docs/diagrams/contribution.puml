@@ -1,0 +1,22 @@
+@startuml
+start
+:free_gb of the node;
+:minus services_gb\n(what its applications still need);
+:minus the reserve:\nreserve_percent of free_gb,\nat least reserve_min_gb;
+if (offer_gb set by a person?) then (yes)
+  if (offer_gb = 0?) then (yes)
+    :gateway\nkept out by choice;
+    stop
+  else (no)
+    :offer = the smaller of\noffer_gb and the spare space;
+  endif
+else (no)
+  :offer = the spare space;
+endif
+if (offer < min_contribution_gb?) then (yes)
+  :gateway\nuses the storage, stores nothing;
+else (no)
+  :storage node\ngives the offer;
+endif
+stop
+@enduml
