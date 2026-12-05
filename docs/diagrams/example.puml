@@ -1,0 +1,20 @@
+@startuml
+left to right direction
+package "place: home" {
+  node "nuc-a\ngateway · 0 GB\n(48 GB spare < 50 GB)" as nuc
+  node "server-1\nstorage · 1500 GB" as s1
+  node "server-2\nstorage · 1700 GB" as s2
+}
+package "place: provider-a" {
+  node "vps-1\nstorage · 300 GB\n(as chosen)" as v1
+}
+package "place: provider-b" {
+  node "vps-2\nstorage · 600 GB\n(as chosen)" as v2
+}
+card "Plan\n**900 GB usable**\n3 copies, in 2 places\nsurvives losing any node or place\nwrites go on with a node away\n! 1400 GB offered but unusable" as plan
+s1 --> plan
+s2 --> plan
+v1 --> plan
+v2 --> plan
+nuc ..> plan : uses
+@enduml

@@ -1,0 +1,14 @@
+@startuml
+file "examples/config.json\n(policy + nodes)" as cfg
+component "bin/service\n(Python 3.10+)" as svc
+component "storage-planner\n(Rust, planner/)" as planner
+file "Plan\nrole and share per node,\nusable GB, what it survives,\nwarnings" as plan
+cfg --> svc : validate | status | plan
+svc --> planner : JSON on stdin
+planner --> svc : JSON on stdout
+svc --> plan : human or JSON
+note bottom of svc
+  apply, health, backup, restore,
+  upgrade, destroy: not_implemented (exit 3)
+end note
+@enduml
