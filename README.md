@@ -139,6 +139,10 @@ The diagrams are PlantUML in [`docs/diagrams/`](docs/diagrams/), drawn with
 dark themes. After changing a source, run `scripts/render-diagrams.sh` (Node.js 20+) and
 commit the result; CI checks that the drawings match their sources.
 
+## Related
+
+[gateway](https://github.com/grethel-labs/gateway) · [OpsTend](https://github.com/grethel-labs/opstend). No integration with them is implemented here.
+
 ## License
 
 [Apache-2.0](LICENSE). No upstream software is bundled. The software the design names
